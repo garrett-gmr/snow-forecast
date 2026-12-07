@@ -108,10 +108,11 @@ const RESORTS=[
  {id:"targhee",n:"Grand Targhee",s:"WY",lat:43.7896,lon:-110.9584,top:3048,base:2402,t:1},
  {id:"snowbird",n:"Snowbird",s:"UT",lat:40.5810,lon:-111.6566,top:3353,base:2365,t:1},
  {id:"snowbasin",n:"Snowbasin",s:"UT",lat:41.2160,lon:-111.8569,top:2850,base:1951,t:1},
- {id:"brighton",n:"Brighton",s:"UT",lat:40.5980,lon:-111.5832,top:3200,base:2669,t:1},
  {id:"revelstoke",n:"Revelstoke",s:"BC",lat:50.9585,lon:-118.1636,top:2225,base:512,t:1},
  {id:"lakelouise",n:"Lake Louise",s:"AB",lat:51.4419,lon:-116.1622,top:2637,base:1645,t:1},
- {id:"alta",n:"Alta",s:"UT",lat:40.5884,lon:-111.6386,top:3216,base:2600,t:2},
+ {id:"alta",n:"Alta",s:"UT",lat:40.5884,lon:-111.6386,top:3216,base:2600,t:3},
+ {id:"brighton",n:"Brighton",s:"UT",lat:40.5980,lon:-111.5832,top:3200,base:2669,t:3},
+ {id:"solitude",n:"Solitude",s:"UT",lat:40.6199,lon:-111.5919,top:3197,base:2435,t:3},
  {id:"bigsky",n:"Big Sky",s:"MT",lat:45.2857,lon:-111.4012,top:3403,base:2072,t:2},
  {id:"sunvalley",n:"Sun Valley",s:"ID",lat:43.6713,lon:-114.3650,top:2789,base:1752,t:2},
  {id:"sunshine",n:"Banff Sunshine",s:"AB",lat:51.0786,lon:-115.7725,top:2730,base:1660,t:2},
@@ -124,7 +125,7 @@ const MODELS=[
  {k:"icon_seamless",n:"ICON (German)",c:"#16a37a"},
  {k:"gem_seamless",n:"GEM (Canadian)",c:"#b23bc4"}
 ];
-const DAYS=10,CACHE="snowfc-v2",TTL=30*60*1000;
+const DAYS=10,CACHE="snowfc-v3",TTL=30*60*1000;
 const state={elev:"top",order:"trip",sel:null,data:null,stamp:null};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -176,7 +177,7 @@ function renderBoard(){
       return `<tr data-id="${r.id}" class="${state.sel===r.id?"sel":""}"><td class="name"><button class="rbtn" data-id="${r.id}">${esc(r.n)}<small>${esc(r.s)} · ${ft(el).toLocaleString()} ft</small></button></td>`+
       s.map(x=>`<td class="c ${x.snow==null||x.snow<0.5?"zero":""} ${x.weak?"lo":""} ${x.snow>10?"pow":""}" data-id="${r.id}" style="background:${cellBg(x.snow||0)};color:${x.snow>=0.5?cellInk(x.snow):""}" title="${x.n} models, range ${fmt(x.lo)}–${fmt(x.hi)} in">${x.snow!=null&&x.snow<0.5?"·":fmt(x.snow)}</td>`).join("")+
       `<td class="tot">${fmt(tot)}"<small>in</small></td></tr>`}).join("")};
-  $("board").innerHTML=`<thead>${head}</thead><tbody><tr><td class="tier" colspan="12">Trips this season</td></tr>${tierRows(1)}<tr><td class="tier" colspan="12">Also on the Mountain Collective</td></tr>${tierRows(2)}</tbody>`;
+  $("board").innerHTML=`<thead>${head}</thead><tbody><tr><td class="tier" colspan="12">Trips this season</td></tr>${tierRows(1)}<tr><td class="tier" colspan="12">Nate &amp; SLC</td></tr>${tierRows(3)}<tr><td class="tier" colspan="12">Also on the Mountain Collective</td></tr>${tierRows(2)}</tbody>`;
   $("legend").innerHTML="Inches per day: "+SCALE.slice(1).map(([t,c],k,a)=>`<span><i style="background:${c}"></i>${k===a.length-1?"Over "+t+" ✦":k===a.length-2?"Over "+t:t+"–"+a[k+1][0]}</span>`).join("");
 }
 
