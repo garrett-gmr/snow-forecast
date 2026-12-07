@@ -69,7 +69,14 @@ svg text{font:13px Barlow,sans-serif;fill:var(--mute);paint-order:stroke;stroke:
 a{color:var(--acc)}
 @media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){td.c{min-width:34px;height:42px;font-size:16px}.rbtn{font-size:16px;white-space:normal;width:84px}.rbtn small{font-size:11px}table{border-spacing:2px}td.tot{font-size:22px;min-width:56px}.days td,.days th{font-size:13px;padding:5px 3px}}
-@media(prefers-reduced-motion:no-preference){td.c{transition:background .25s}}
+td.c.pow{position:relative;overflow:hidden;box-shadow:inset 0 0 0 1.5px #ffd29a}
+td.c.pow::before,td.c.pow::after{content:"";position:absolute;inset:0;pointer-events:none}
+td.c.pow::before{background:radial-gradient(circle at 22% 28%,#fff 0 1.4px,transparent 2.2px),radial-gradient(circle at 78% 22%,#fff 0 1.1px,transparent 1.9px),radial-gradient(circle at 70% 78%,#fff 0 1.4px,transparent 2.2px),radial-gradient(circle at 30% 80%,#fff 0 1px,transparent 1.8px)}
+td.c.pow::after{background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%)}
+.days b.six{color:#e8620c}.days b.ten{color:#e8620c}
+@media(prefers-reduced-motion:no-preference){td.c{transition:background .25s}td.c.pow::before{animation:twinkle 1.6s ease-in-out infinite alternate}td.c.pow::after{animation:sheen 2.8s ease-in-out infinite}}
+@keyframes twinkle{from{opacity:.25}to{opacity:1}}
+@keyframes sheen{0%,40%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
 </style>
 </head>
 <body>
@@ -87,7 +94,8 @@ a{color:var(--acc)}
 </div></section>
 <section class="band detail" id="detail" hidden><div class="wrap" id="dwrap"></div></section>
 <footer class="band"><div class="wrap note">
-  <p>Each cell is the average of the ECMWF, GFS, ICON (out to about day 7) and Canadian GEM models from <a href="https://open-meteo.com">Open-Meteo</a>, at the resort's summit or base elevation. Faded cells mean only one or two models still reach that day, or the models disagree widely. Snowfall uses Open-Meteo's fixed snow ratio, so cold, dry storms usually come in deeper than shown and warm, wet ones shallower. A warning flag means the base high is above 34°F on a day with precipitation, so expect rain or heavy snow down low.</p>
+  <p>Each cell is the median of the ECMWF, GFS, ICON (out to about day 7) and Canadian GEM models from <a href="https://open-meteo.com">Open-Meteo</a>, at the resort's summit or base elevation. Faded cells mean fewer than three models reach that day, or the models disagree widely. Orange is a day over 6"; sparkling is over 10".</p>
+  <p>Open-Meteo converts precipitation to snow at a fixed, wet 7:1 ratio. This board re-scales it with a temperature-based ratio (about 10:1 near freezing, up to 20:1 in cold air), which is closer to how OpenSnow and other ski forecasters count it. Treat totals as a guide: models are coarser than the terrain, so a single grid cell can over- or under-do a mountain. A warning flag means the base high is above 34°F on a wet day, so expect rain or heavy snow down low.</p>
   <p>Weather data by <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0). Refreshes each time you open it, and caches for 30 minutes.</p>
 </div></footer>
 </main>
@@ -100,6 +108,7 @@ const RESORTS=[
  {id:"targhee",n:"Grand Targhee",s:"WY",lat:43.7896,lon:-110.9584,top:3048,base:2402,t:1},
  {id:"snowbird",n:"Snowbird",s:"UT",lat:40.5810,lon:-111.6566,top:3353,base:2365,t:1},
  {id:"snowbasin",n:"Snowbasin",s:"UT",lat:41.2160,lon:-111.8569,top:2850,base:1951,t:1},
+ {id:"brighton",n:"Brighton",s:"UT",lat:40.5980,lon:-111.5832,top:3200,base:2669,t:1},
  {id:"revelstoke",n:"Revelstoke",s:"BC",lat:50.9585,lon:-118.1636,top:2225,base:512,t:1},
  {id:"lakelouise",n:"Lake Louise",s:"AB",lat:51.4419,lon:-116.1622,top:2637,base:1645,t:1},
  {id:"alta",n:"Alta",s:"UT",lat:40.5884,lon:-111.6386,top:3216,base:2600,t:2},
@@ -115,13 +124,17 @@ const MODELS=[
  {k:"icon_seamless",n:"ICON (German)",c:"#16a37a"},
  {k:"gem_seamless",n:"GEM (Canadian)",c:"#b23bc4"}
 ];
-const DAYS=10,CACHE="snowfc-v1",TTL=30*60*1000;
+const DAYS=10,CACHE="snowfc-v2",TTL=30*60*1000;
 const state={elev:"top",order:"trip",sel:null,data:null,stamp:null};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const SCALE=[[0,"transparent"],[0.5,"#e3eeff"],[2,"#b9d2ff"],[4,"#7ea8f7"],[6,"#4a7be8"],[9,"#2747c9"],[12,"#4a22a8"],[18,"#6d1a8f"]];
+const SCALE=[[0,"transparent"],[0.5,"#e3eeff"],[1,"#b9d2ff"],[2,"#7ea8f7"],[4,"#2f5fe0"],[6,"#ff8a1f"],[10,"#f05a00"]];
 const cellBg=v=>{let c=SCALE[0][1];for(const [t,col] of SCALE)if(v>=t)c=col;return c};
-const cellInk=v=>v>=4?"#ffffff":"#0b2a4a";
+const cellInk=v=>v>=2?"#ffffff":"#0b2a4a";
+// Open-Meteo's snowfall assumes 7:1 snow:water. Re-scale with a Kuchera-style ratio from the day's high at this elevation (capped 4:1 to 20:1).
+const slr=tf=>{const k=(tf-32)/1.8+273.15,r=k<=271.16?12+(271.16-k):12+2*(271.16-k);return Math.max(4,Math.min(r,20))};
+const snowAt=(d,m,j)=>{const sf=d["snowfall_sum_"+m.k]?.[j];if(sf==null)return null;const tx=d["temperature_2m_max_"+m.k]?.[j];return tx==null?sf:sf/7*slr(tx)};
+const median=a=>{const b=[...a].sort((x,y)=>x-y),h=b.length>>1;return b.length%2?b[h]:(b[h-1]+b[h])/2};
 const fmt=v=>v==null?"–":v<0.5?"0":v<10?v.toFixed(1).replace(/\.0$/,""):String(Math.round(v));
 const ft=m=>Math.round(m*3.28084/10)*10;
 
@@ -140,9 +153,9 @@ async function load(){
 function series(i,elev){
   const d=state.data[elev][i].daily,out=[];
   for(let j=0;j<DAYS;j++){
-    const vals=MODELS.map(m=>d["snowfall_sum_"+m.k]?.[j]).filter(v=>v!=null);
+    const vals=MODELS.map(m=>snowAt(d,m,j)).filter(v=>v!=null);
     const pick=v=>{const a=MODELS.map(m=>d[v+"_"+m.k]?.[j]).filter(x=>x!=null);return a.length?a.reduce((s,x)=>s+x,0)/a.length:null};
-    const mean=vals.length?vals.reduce((s,x)=>s+x,0)/vals.length:null;
+    const mean=vals.length?median(vals):null;
     const lo=vals.length?Math.min(...vals):null,hi=vals.length?Math.max(...vals):null;
     out.push({date:d.time[j],snow:mean,lo,hi,n:vals.length,weak:vals.length<3||(mean>=1&&hi-lo>mean*1.6),
       precip:pick("precipitation_sum"),tmax:pick("temperature_2m_max"),tmin:pick("temperature_2m_min"),gust:pick("wind_gusts_10m_max")});
@@ -150,7 +163,7 @@ function series(i,elev){
   return out;
 }
 const total=s=>s.reduce((a,x)=>a+(x.snow||0),0);
-function modelTotals(i,elev){const d=state.data[elev][i].daily;return MODELS.map(m=>{const a=d["snowfall_sum_"+m.k]||[];let cum=0;const pts=a.slice(0,DAYS).map(v=>v==null?null:(cum+=v));return {...m,pts,tot:cum,reach:a.filter(v=>v!=null).length}})}
+function modelTotals(i,elev){const d=state.data[elev][i].daily;return MODELS.map(m=>{const a=(d["snowfall_sum_"+m.k]||[]).map((v,j)=>snowAt(d,m,j));let cum=0;const pts=a.slice(0,DAYS).map(v=>v==null?null:(cum+=v));return {...m,pts,tot:cum,reach:a.filter(v=>v!=null).length}})}
 
 const dayLabel=(iso,j)=>{const [y,m,dd]=iso.split("-").map(Number);const dt=new Date(y,m-1,dd);return {wk:j===0?"Today":dt.toLocaleDateString(undefined,{weekday:"short"}),md:dt.getMonth()+1+"/"+dt.getDate(),we:dt.getDay()===0||dt.getDay()===6}};
 
@@ -161,10 +174,10 @@ function renderBoard(){
   const tierRows=t=>{let list=rows.filter(o=>o.r.t===t);if(state.order==="snow")list=[...list].sort((a,b)=>b.tot-a.tot);
     return list.map(({r,i,s,tot})=>{const el=state.elev==="top"?r.top:r.base;
       return `<tr data-id="${r.id}" class="${state.sel===r.id?"sel":""}"><td class="name"><button class="rbtn" data-id="${r.id}">${esc(r.n)}<small>${esc(r.s)} · ${ft(el).toLocaleString()} ft</small></button></td>`+
-      s.map(x=>`<td class="c ${x.snow==null||x.snow<0.5?"zero":""} ${x.weak?"lo":""}" data-id="${r.id}" style="background:${cellBg(x.snow||0)};color:${x.snow>=0.5?cellInk(x.snow):""}" title="${x.n} models, range ${fmt(x.lo)}–${fmt(x.hi)} in">${x.snow!=null&&x.snow<0.5?"·":fmt(x.snow)}</td>`).join("")+
+      s.map(x=>`<td class="c ${x.snow==null||x.snow<0.5?"zero":""} ${x.weak?"lo":""} ${x.snow>10?"pow":""}" data-id="${r.id}" style="background:${cellBg(x.snow||0)};color:${x.snow>=0.5?cellInk(x.snow):""}" title="${x.n} models, range ${fmt(x.lo)}–${fmt(x.hi)} in">${x.snow!=null&&x.snow<0.5?"·":fmt(x.snow)}</td>`).join("")+
       `<td class="tot">${fmt(tot)}"<small>in</small></td></tr>`}).join("")};
   $("board").innerHTML=`<thead>${head}</thead><tbody><tr><td class="tier" colspan="12">Trips this season</td></tr>${tierRows(1)}<tr><td class="tier" colspan="12">Also on the Mountain Collective</td></tr>${tierRows(2)}</tbody>`;
-  $("legend").innerHTML="Inches per day: "+SCALE.slice(1).map(([t,c],k,a)=>`<span><i style="background:${c}"></i>${t}${k===a.length-1?"+":"–"+a[k+1]?.[0]}</span>`).join("");
+  $("legend").innerHTML="Inches per day: "+SCALE.slice(1).map(([t,c],k,a)=>`<span><i style="background:${c}"></i>${k===a.length-1?"Over "+t+" ✦":k===a.length-2?"Over "+t:t+"–"+a[k+1][0]}</span>`).join("");
 }
 
 function renderDetail(){
@@ -177,10 +190,10 @@ function renderDetail(){
   $("dwrap").innerHTML=`<div class="dhead"><div><h2>${esc(r.n)}</h2><p class="sub">${state.elev==="top"?"Summit":"Base"} · ${ft(el).toLocaleString()} ft · 10-day outlook</p></div>
    <div class="big">${fmt(total(s))}"<small>model blend, models range ${fmt(Math.min(...tots))}–${fmt(Math.max(...tots))}"</small></div></div>
    <div class="grid2"><div><div class="fig"><svg id="chart" role="img" aria-label="Accumulated snowfall by model over 10 days"></svg></div>
-   <div class="mkeys">${mt.map(m=>`<span><i style="background:${m.c}"></i>${esc(m.n)} ${fmt(m.tot)}"${m.reach<DAYS?` <small>(${m.reach} days)</small>`:""}</span>`).join("")}<span><i style="background:var(--ink);height:5px"></i>Blend</span></div></div>
+   <div class="mkeys">${mt.map(m=>`<span><i style="background:${m.c}"></i>${esc(m.n)} ${fmt(m.tot)}"${m.reach<DAYS?` <small>(${m.reach} days)</small>`:""}</span>`).join("")}<span><i style="background:var(--ink);height:5px"></i>Blend (median)</span></div></div>
    <div class="scroll"><table class="days"><thead><tr><th>Day</th><th>Snow</th><th>Range</th><th>Hi/Lo</th><th>Base hi</th><th>Gust</th></tr></thead><tbody>
    ${s.map((x,j)=>{const l=dayLabel(x.date,j),b=sb[j],warm=b.tmax!=null&&b.tmax>34&&(b.precip||0)>=0.05;
-     return `<tr><td>${esc(l.wk)} ${esc(l.md)}</td><td><b>${fmt(x.snow)}"</b></td><td>${fmt(x.lo)}–${fmt(x.hi)}</td><td>${x.tmax==null?"–":Math.round(x.tmax)}°/${x.tmin==null?"–":Math.round(x.tmin)}°</td><td class="${warm?"flag":""}">${b.tmax==null?"–":Math.round(b.tmax)+"°"}${warm?" ⚠":""}</td><td>${x.gust==null?"–":Math.round(x.gust)}</td></tr>`}).join("")}
+     return `<tr><td>${esc(l.wk)} ${esc(l.md)}</td><td><b class="${x.snow>10?"ten":x.snow>6?"six":""}">${fmt(x.snow)}"${x.snow>10?" ✦":""}</b></td><td>${fmt(x.lo)}–${fmt(x.hi)}</td><td>${x.tmax==null?"–":Math.round(x.tmax)}°/${x.tmin==null?"–":Math.round(x.tmin)}°</td><td class="${warm?"flag":""}">${b.tmax==null?"–":Math.round(b.tmax)+"°"}${warm?" ⚠":""}</td><td>${x.gust==null?"–":Math.round(x.gust)}</td></tr>`}).join("")}
    </tbody></table></div></div>`;
   drawChart(s,mt);
 }
