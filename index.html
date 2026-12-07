@@ -75,6 +75,28 @@ td.c.pow::before{background:radial-gradient(circle at 22% 28%,#fff 0 1.4px,trans
 td.c.pow::after{background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%)}
 .days b.six{color:#e8620c}.days b.ten{color:#e8620c}
 @media(prefers-reduced-motion:no-preference){td.c{transition:background .25s}td.c.pow::before{animation:twinkle 1.6s ease-in-out infinite alternate}td.c.pow::after{animation:sheen 2.8s ease-in-out infinite}}
+.look{border-top:1px solid var(--line)}
+.look h2{margin-bottom:4px}
+td.c.past{cursor:pointer}
+td.c.stn{font-style:italic;text-decoration:underline dotted;text-underline-offset:3px}
+td.c.none{color:var(--mute);font-weight:500}
+.src{display:block;font:500 11px Barlow,sans-serif;color:var(--mute);white-space:normal;max-width:180px}
+td.dep{text-align:right;padding-left:10px;font:600 18px "Barlow Condensed",sans-serif;white-space:nowrap;color:var(--mute)}
+.days tr.pick td{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.dbtn{font:inherit;color:var(--acc);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;min-height:28px}
+.hr{margin-top:28px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 12px}
+.chips button{flex:none;font:600 14px Barlow,sans-serif;min-height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer;white-space:nowrap}
+.chips button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.hours{border-spacing:0;width:100%}
+.hours th,.hours td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-size:15px;font-variant-numeric:tabular-nums}
+.hours th{font-size:13px;color:var(--mute);font-weight:600}
+.hours td:first-child,.hours th:first-child{text-align:left}
+.hours tr.snow td{background:color-mix(in srgb,#2f5fe0 10%,transparent)}
+.cb{display:inline-block;width:46px;height:8px;border-radius:4px;background:var(--line);vertical-align:1px;margin-right:6px;overflow:hidden}
+.cb i{display:block;height:100%;background:var(--mute)}
+.arr{display:inline-block;margin-right:4px;color:var(--mute)}
+@media(max-width:600px){.hours th,.hours td{font-size:13px;padding:5px 4px}.cb{width:24px}.src{max-width:96px}}
 @keyframes twinkle{from{opacity:.25}to{opacity:1}}
 @keyframes sheen{0%,40%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
 </style>
@@ -92,32 +114,38 @@ td.c.pow::after{background:linear-gradient(115deg,transparent 35%,rgba(255,255,2
   <div class="scroll"><table id="board"><tbody><tr><td class="load">Fetching ECMWF, GFS, ICON and Canadian model runs from Open-Meteo…</td></tr></tbody></table></div>
   <div class="legend" id="legend"></div>
 </div></section>
+<section class="band look"><div class="wrap">
+  <h2>Last 7 days</h2><p class="sub" id="lsub">Loading resort snow reports…</p>
+  <div class="scroll"><table id="lookt"></table></div>
+</div></section>
 <section class="band detail" id="detail" hidden><div class="wrap" id="dwrap"></div></section>
 <footer class="band"><div class="wrap note">
   <p>Each cell is the median of the ECMWF, GFS, ICON (out to about day 7) and Canadian GEM models from <a href="https://open-meteo.com">Open-Meteo</a>, at the resort's summit or base elevation. Faded cells mean fewer than three models reach that day, or the models disagree widely. Orange is a day over 6"; sparkling is over 10".</p>
   <p>Open-Meteo converts precipitation to snow at a fixed, wet 7:1 ratio. This board re-scales it with a temperature-based ratio (about 10:1 near freezing, up to 20:1 in cold air), which is closer to how OpenSnow and other ski forecasters count it. Treat totals as a guide: models are coarser than the terrain, so a single grid cell can over- or under-do a mountain. A warning flag means the base high is above 34°F on a wet day, so expect rain or heavy snow down low.</p>
-  <p>Weather data by <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0). Refreshes each time you open it, and caches for 30 minutes.</p>
+  <p>Last 7 days shows the new snow each resort published in its daily snow report. Where a resort skipped a day, an underlined italic number fills in from the nearest SNOTEL snow station instead, and the station is named under the resort. Depth is the resort's reported base depth, or the station's if the resort has none. Canadian resorts have no SNOTEL stations, so their gaps stay blank.</p>
+  <p>Hourly view: tap any forecast day. Wind chill uses the US National Weather Service formula with the sustained wind; the snow ratio is the temperature-based ratio described above, shown only for hours with snow. Model winds are smoothed over the terrain, so exposed ridges often blow harder.</p>
+  <p>Weather data by <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0). Snow reports: <a href="https://www.snowsure.com">Data by SnowSure.com</a>. Refreshes each time you open it; forecasts cache for 30 minutes and reports for an hour.</p>
 </div></footer>
 </main>
 <script>
 {
 const RESORTS=[
- {id:"aspen",n:"Aspen Snowmass",s:"CO",lat:39.2084,lon:-106.9490,top:3813,base:2473,t:1},
- {id:"taos",n:"Taos",s:"NM",lat:36.5960,lon:-105.4545,top:3804,base:2805,t:1},
- {id:"jackson",n:"Jackson Hole",s:"WY",lat:43.5875,lon:-110.8279,top:3185,base:1924,t:1},
- {id:"targhee",n:"Grand Targhee",s:"WY",lat:43.7896,lon:-110.9584,top:3048,base:2402,t:1},
- {id:"snowbird",n:"Snowbird",s:"UT",lat:40.5810,lon:-111.6566,top:3353,base:2365,t:1},
- {id:"snowbasin",n:"Snowbasin",s:"UT",lat:41.2160,lon:-111.8569,top:2850,base:1951,t:1},
- {id:"revelstoke",n:"Revelstoke",s:"BC",lat:50.9585,lon:-118.1636,top:2225,base:512,t:1},
- {id:"lakelouise",n:"Lake Louise",s:"AB",lat:51.4419,lon:-116.1622,top:2637,base:1645,t:1},
- {id:"alta",n:"Alta",s:"UT",lat:40.5884,lon:-111.6386,top:3216,base:2600,t:3},
- {id:"brighton",n:"Brighton",s:"UT",lat:40.5980,lon:-111.5832,top:3200,base:2669,t:3},
- {id:"solitude",n:"Solitude",s:"UT",lat:40.6199,lon:-111.5919,top:3197,base:2435,t:3},
- {id:"bigsky",n:"Big Sky",s:"MT",lat:45.2857,lon:-111.4012,top:3403,base:2072,t:2},
- {id:"sunvalley",n:"Sun Valley",s:"ID",lat:43.6713,lon:-114.3650,top:2789,base:1752,t:2},
- {id:"sunshine",n:"Banff Sunshine",s:"AB",lat:51.0786,lon:-115.7725,top:2730,base:1660,t:2},
- {id:"marmot",n:"Marmot Basin",s:"AB",lat:52.8003,lon:-118.0830,top:2612,base:1698,t:2},
- {id:"sunpeaks",n:"Sun Peaks",s:"BC",lat:50.8840,lon:-119.8820,top:2080,base:1255,t:2}
+ {id:"aspen",ss:"snowmass",n:"Aspen Snowmass",s:"CO",lat:39.2084,lon:-106.9490,top:3813,base:2473,t:1},
+ {id:"taos",ss:"taos-ski-valley",n:"Taos",s:"NM",lat:36.5960,lon:-105.4545,top:3804,base:2805,t:1},
+ {id:"jackson",ss:"jackson-hole",n:"Jackson Hole",s:"WY",lat:43.5875,lon:-110.8279,top:3185,base:1924,t:1},
+ {id:"targhee",ss:"grand-targhee-resort",n:"Grand Targhee",s:"WY",lat:43.7896,lon:-110.9584,top:3048,base:2402,t:1},
+ {id:"snowbird",ss:"snowbird",n:"Snowbird",s:"UT",lat:40.5810,lon:-111.6566,top:3353,base:2365,t:1},
+ {id:"snowbasin",ss:"snowbasin",n:"Snowbasin",s:"UT",lat:41.2160,lon:-111.8569,top:2850,base:1951,t:1},
+ {id:"revelstoke",ss:"revelstoke-mountain-resort",n:"Revelstoke",s:"BC",lat:50.9585,lon:-118.1636,top:2225,base:512,t:1},
+ {id:"lakelouise",ss:"lake-louise",n:"Lake Louise",s:"AB",lat:51.4419,lon:-116.1622,top:2637,base:1645,t:1},
+ {id:"alta",ss:"alta",n:"Alta",s:"UT",lat:40.5884,lon:-111.6386,top:3216,base:2600,t:3},
+ {id:"brighton",ss:"brighton",n:"Brighton",s:"UT",lat:40.5980,lon:-111.5832,top:3200,base:2669,t:3},
+ {id:"solitude",ss:"solitude",n:"Solitude",s:"UT",lat:40.6199,lon:-111.5919,top:3197,base:2435,t:3},
+ {id:"bigsky",ss:"big-sky-resort",n:"Big Sky",s:"MT",lat:45.2857,lon:-111.4012,top:3403,base:2072,t:2},
+ {id:"sunvalley",ss:"sun-valley",n:"Sun Valley",s:"ID",lat:43.6713,lon:-114.3650,top:2789,base:1752,t:2},
+ {id:"sunshine",ss:"banff-sunshine-village",n:"Banff Sunshine",s:"AB",lat:51.0786,lon:-115.7725,top:2730,base:1660,t:2},
+ {id:"marmot",ss:"marmot-basin",n:"Marmot Basin",s:"AB",lat:52.8003,lon:-118.0830,top:2612,base:1698,t:2},
+ {id:"sunpeaks",ss:"sun-peaks",n:"Sun Peaks",s:"BC",lat:50.8840,lon:-119.8820,top:2080,base:1255,t:2}
 ];
 const MODELS=[
  {k:"ecmwf_ifs025",n:"ECMWF",c:"#1f4fd6"},
@@ -126,7 +154,8 @@ const MODELS=[
  {k:"gem_seamless",n:"GEM (Canadian)",c:"#b23bc4"}
 ];
 const DAYS=10,CACHE="snowfc-v3",TTL=30*60*1000;
-const state={elev:"top",order:"trip",sel:null,data:null,stamp:null};
+const state={elev:"top",order:"trip",sel:null,day:0,data:null,stamp:null,look:null};
+const HOURLY={};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const SCALE=[[0,"transparent"],[0.5,"#e3eeff"],[1,"#b9d2ff"],[2,"#7ea8f7"],[4,"#2f5fe0"],[6,"#ff8a1f"],[10,"#f05a00"]];
@@ -175,7 +204,7 @@ function renderBoard(){
   const tierRows=t=>{let list=rows.filter(o=>o.r.t===t);if(state.order==="snow")list=[...list].sort((a,b)=>b.tot-a.tot);
     return list.map(({r,i,s,tot})=>{const el=state.elev==="top"?r.top:r.base;
       return `<tr data-id="${r.id}" class="${state.sel===r.id?"sel":""}"><td class="name"><button class="rbtn" data-id="${r.id}">${esc(r.n)}<small>${esc(r.s)} · ${ft(el).toLocaleString()} ft</small></button></td>`+
-      s.map(x=>`<td class="c ${x.snow==null||x.snow<0.5?"zero":""} ${x.weak?"lo":""} ${x.snow>10?"pow":""}" data-id="${r.id}" style="background:${cellBg(x.snow||0)};color:${x.snow>=0.5?cellInk(x.snow):""}" title="${x.n} models, range ${fmt(x.lo)}–${fmt(x.hi)} in">${x.snow!=null&&x.snow<0.5?"·":fmt(x.snow)}</td>`).join("")+
+      s.map((x,j)=>`<td class="c ${x.snow==null||x.snow<0.5?"zero":""} ${x.weak?"lo":""} ${x.snow>10?"pow":""}" data-id="${r.id}" data-j="${j}" style="background:${cellBg(x.snow||0)};color:${x.snow>=0.5?cellInk(x.snow):""}" title="${x.n} models, range ${fmt(x.lo)}–${fmt(x.hi)} in">${x.snow!=null&&x.snow<0.5?"·":fmt(x.snow)}</td>`).join("")+
       `<td class="tot">${fmt(tot)}"<small>in</small></td></tr>`}).join("")};
   $("board").innerHTML=`<thead>${head}</thead><tbody><tr><td class="tier" colspan="12">Trips this season</td></tr>${tierRows(1)}<tr><td class="tier" colspan="12">Nate &amp; SLC</td></tr>${tierRows(3)}<tr><td class="tier" colspan="12">Also on the Mountain Collective</td></tr>${tierRows(2)}</tbody>`;
   $("legend").innerHTML="Inches per day: "+SCALE.slice(1).map(([t,c],k,a)=>`<span><i style="background:${c}"></i>${k===a.length-1?"Over "+t+" ✦":k===a.length-2?"Over "+t:t+"–"+a[k+1][0]}</span>`).join("");
@@ -194,9 +223,10 @@ function renderDetail(){
    <div class="mkeys">${mt.map(m=>`<span><i style="background:${m.c}"></i>${esc(m.n)} ${fmt(m.tot)}"${m.reach<DAYS?` <small>(${m.reach} days)</small>`:""}</span>`).join("")}<span><i style="background:var(--ink);height:5px"></i>Blend (median)</span></div></div>
    <div class="scroll"><table class="days"><thead><tr><th>Day</th><th>Snow</th><th>Range</th><th>Hi/Lo</th><th>Base hi</th><th>Gust</th></tr></thead><tbody>
    ${s.map((x,j)=>{const l=dayLabel(x.date,j),b=sb[j],warm=b.tmax!=null&&b.tmax>34&&(b.precip||0)>=0.05;
-     return `<tr><td>${esc(l.wk)} ${esc(l.md)}</td><td><b class="${x.snow>10?"ten":x.snow>6?"six":""}">${fmt(x.snow)}"${x.snow>10?" ✦":""}</b></td><td>${fmt(x.lo)}–${fmt(x.hi)}</td><td>${x.tmax==null?"–":Math.round(x.tmax)}°/${x.tmin==null?"–":Math.round(x.tmin)}°</td><td class="${warm?"flag":""}">${b.tmax==null?"–":Math.round(b.tmax)+"°"}${warm?" ⚠":""}</td><td>${x.gust==null?"–":Math.round(x.gust)}</td></tr>`}).join("")}
-   </tbody></table></div></div>`;
-  drawChart(s,mt);
+     return `<tr class="${j===state.day?"pick":""}"><td><button class="dbtn" data-j="${j}">${esc(l.wk)} ${esc(l.md)}</button></td><td><b class="${x.snow>10?"ten":x.snow>6?"six":""}">${fmt(x.snow)}"${x.snow>10?" ✦":""}</b></td><td>${fmt(x.lo)}–${fmt(x.hi)}</td><td>${x.tmax==null?"–":Math.round(x.tmax)}°/${x.tmin==null?"–":Math.round(x.tmin)}°</td><td class="${warm?"flag":""}">${b.tmax==null?"–":Math.round(b.tmax)+"°"}${warm?" ⚠":""}</td><td>${x.gust==null?"–":Math.round(x.gust)}</td></tr>`}).join("")}
+   </tbody></table></div></div>
+   <div class="hr" id="hourly"></div>`;
+  drawChart(s,mt);renderHourly();
 }
 
 let ro=null;
@@ -216,12 +246,87 @@ function drawChart(s,mt){
   ro=new ResizeObserver(draw);ro.observe(svg);draw();
 }
 
-function render(){renderBoard();renderDetail();
+// ---------- Hourly ----------
+const chill=(t,v)=>t<=50&&v>=3?35.74+0.6215*t-35.75*v**0.16+0.4275*t*v**0.16:t;
+async function getHourly(r,elev,date){
+  const key=r.id+"|"+elev+"|"+date;if(HOURLY[key])return HOURLY[key];
+  const p=new URLSearchParams({latitude:r.lat,longitude:r.lon,elevation:r[elev],hourly:"temperature_2m,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m,snowfall",
+    models:MODELS.map(m=>m.k).join(","),start_date:date,end_date:date,timezone:"auto",precipitation_unit:"inch",temperature_unit:"fahrenheit",wind_speed_unit:"mph"});
+  const res=await fetch("https://api.open-meteo.com/v1/forecast?"+p);if(!res.ok)throw new Error("Open-Meteo answered "+res.status);
+  const h=(await res.json()).hourly,rows=[];
+  const med=(v,k)=>{const a=MODELS.map(m=>h[v+"_"+m.k]?.[k]).filter(x=>x!=null);return a.length?median(a):null};
+  const circ=k=>{let x=0,y=0,n=0;for(const m of MODELS){const d=h["wind_direction_10m_"+m.k]?.[k];if(d!=null){x+=Math.cos(d*Math.PI/180);y+=Math.sin(d*Math.PI/180);n++}}return n?(Math.atan2(y,x)*180/Math.PI+360)%360:null};
+  h.time.forEach((t,k)=>{
+    const snows=MODELS.map(m=>{const sf=h["snowfall_"+m.k]?.[k],tt=h["temperature_2m_"+m.k]?.[k];return sf==null?null:tt==null?sf:sf/7*slr(tt)}).filter(x=>x!=null);
+    const temp=med("temperature_2m",k),wind=med("wind_speed_10m",k);
+    rows.push({t,temp,wind,gust:med("wind_gusts_10m",k),cloud:med("cloud_cover",k),dir:circ(k),snow:snows.length?median(snows):null,chill:temp!=null&&wind!=null?chill(temp,wind):null});
+  });
+  return HOURLY[key]=rows;
+}
+function renderHourly(){
+  const box=$("hourly");if(!box)return;
+  const i=RESORTS.findIndex(r=>r.id===state.sel),r=RESORTS[i],times=state.data.top[0].daily.time,date=times[state.day],l=dayLabel(date,state.day);
+  const chips=times.map((t,j)=>{const d=dayLabel(t,j);return `<button data-j="${j}" aria-pressed="${j===state.day}">${esc(d.wk)} ${esc(d.md)}</button>`}).join("");
+  box.innerHTML=`<h2>Hour by hour · ${esc(l.wk)} ${esc(l.md)}</h2><div class="chips" role="group" aria-label="Day">${chips}</div><p class="load" style="padding:12px 0">Loading hourly forecast…</p>`;
+  const want=r.id+state.elev+date;box.dataset.want=want;
+  getHourly(r,state.elev,date).then(rows=>{
+    if(box.dataset.want!==want)return;
+    const tot=rows.reduce((a,x)=>a+(x.snow||0),0);
+    const body=rows.map(x=>{const hh=+x.t.slice(11,13),lab=hh===0?"12 am":hh<12?hh+" am":hh===12?"12 pm":(hh-12)+" pm",sn=x.snow!=null&&x.snow>=0.05;
+      return `<tr class="${sn?"snow":""}"><td>${lab}</td><td>${x.temp==null?"–":Math.round(x.temp)+"°"}</td><td>${x.chill==null?"–":Math.round(x.chill)+"°"}</td>
+      <td><span class="cb"><i style="width:${Math.round(x.cloud||0)}%"></i></span>${x.cloud==null?"–":Math.round(x.cloud)+"%"}</td>
+      <td>${x.dir==null?"":`<span class="arr" style="transform:rotate(${Math.round(x.dir)}deg)" title="from ${Math.round(x.dir)}°">↓</span>`}${x.wind==null?"–":Math.round(x.wind)}</td><td>${x.gust==null?"–":Math.round(x.gust)}</td>
+      <td>${sn?x.snow.toFixed(1)+'"':"·"}</td><td>${sn&&x.temp!=null?Math.round(slr(x.temp))+":1":""}</td></tr>`}).join("");
+    box.querySelector(".load").outerHTML=`<p class="sub" style="margin:0 0 8px">${state.elev==="top"?"Summit":"Base"} · ${fmt(tot)}" of snow over the day, adding up the hours · wind and gusts in mph</p>
+      <div class="scroll"><table class="hours"><thead><tr><th>Time</th><th>Temp</th><th>Wind chill</th><th>Clouds</th><th>Wind</th><th>Gusts</th><th>Snow</th><th>Ratio</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  }).catch(err=>{if(box.dataset.want===want)box.querySelector(".load").outerHTML=`<div class="err">${esc(err.message)}. Try again in a moment.</div>`});
+}
+
+// ---------- Lookback (SnowSure: resort-reported, SNOTEL fallback) ----------
+const LCACHE="snowlb-v1",LTTL=60*60*1000,CM=2.54;
+async function loadLook(){
+  let look=null;
+  try{const c=JSON.parse(localStorage.getItem(LCACHE)||"null");if(c&&Date.now()-c.stamp<LTTL)look=c.look}catch(e){}
+  if(!look){
+    const [y]=state.data.top[0].daily.time[0].split("-").map(Number),mo=+state.data.top[0].daily.time[0].slice(5,7),season=(mo>=7?y:y-1)+"-"+String((mo>=7?y+1:y)%100).padStart(2,"0");
+    const one=r=>fetch(`https://www.snowsure.ai/api/v1/resorts/${encodeURIComponent(r.ss)}/snowfall-history?season=${season}&granularity=day`).then(x=>x.ok?x.json():null).then(d=>{
+      if(!d||!d.data)return null;const L={};for(const l of d.data.lanes||[])L[l.key]=l;
+      const days=l=>{const o={};for(const x of l?.days||[])if(x.cm!=null)o[x.date]=x.cm;return o};
+      const dl={};for(const l of d.data.depth?.lanes||[])dl[l.key]=l;
+      const dep=dl.reported?.latest?.cm!=null?{cm:dl.reported.latest.cm,src:"resort"}:dl.measured?.latest?.cm!=null?{cm:dl.measured.latest.cm,src:"station"}:null;
+      return {rep:days(L.reported),meas:days(L.measured),stn:L.measured?.stationName||null,dep};
+    }).catch(()=>null);
+    const res=await Promise.all(RESORTS.map(one));
+    look={};RESORTS.forEach((r,i)=>look[r.id]=res[i]);
+    try{localStorage.setItem(LCACHE,JSON.stringify({stamp:Date.now(),look}))}catch(e){}
+  }
+  state.look=look;renderLook();
+}
+function renderLook(){
+  const look=state.look;if(!look)return;
+  let end="";for(const id in look){const o=look[id];if(o)for(const d of Object.keys(o.rep))if(d>end)end=d}
+  if(!end){$("lsub").textContent="No resort snow reports came back. Try reloading later.";$("lookt").innerHTML="";return}
+  const [y,m,dd]=end.split("-").map(Number),dates=[];for(let k=6;k>=0;k--){const t=new Date(y,m-1,dd-k);dates.push(t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0"))}
+  const head="<tr><th></th>"+dates.map(t=>{const l=dayLabel(t,1);return `<th class="${l.we?"wk":""}">${esc(l.wk)}<br>${esc(l.md)}</th>`}).join("")+`<th style="text-align:right">7 days</th><th style="text-align:right">Depth</th></tr>`;
+  const row=r=>{const o=look[r.id];let tot=0,used=false,any=false;
+    const cells=dates.map(d=>{let v=null,stn=false;if(o){if(o.rep[d]!=null)v=o.rep[d]/CM;else if(o.meas[d]!=null){v=o.meas[d]/CM;stn=true}}
+      if(v==null)return `<td class="c past none" data-id="${r.id}">–</td>`;any=true;tot+=v;if(stn)used=true;
+      return `<td class="c past ${v<0.5?"zero":""} ${stn?"stn":""} ${v>10?"pow":""}" data-id="${r.id}" style="background:${cellBg(v)};color:${v>=0.5?cellInk(v):""}" title="${stn?"SNOTEL "+esc(o.stn||"station"):"Resort report"}">${v<0.5?"·":fmt(v)}</td>`}).join("");
+    const src=!o||!any?"No reports yet":used?"Gaps from SNOTEL "+esc(o.stn||"station"):"Resort report";
+    return `<tr data-id="${r.id}" class="${state.sel===r.id?"sel":""}"><td class="name"><button class="rbtn" data-id="${r.id}">${esc(r.n)}<span class="src">${src}</span></button></td>${cells}<td class="tot">${any?fmt(tot)+'"':"–"}<small>in</small></td><td class="dep">${o?.dep?Math.round(o.dep.cm/CM)+'"':"–"}${o?.dep?.src==="station"?"<small class=\"src\">station</small>":""}</td></tr>`};
+  const tier=(t,label)=>`<tr><td class="tier" colspan="10">${label}</td></tr>`+RESORTS.filter(r=>r.t===t).map(row).join("");
+  $("lookt").innerHTML=`<thead>${head}</thead><tbody>${tier(1,"Trips this season")}${tier(3,"Nate &amp; SLC")}${tier(2,"Also on the Mountain Collective")}</tbody>`;
+  $("lsub").textContent="New snow each resort reported, in inches. Underlined italic numbers fill gaps from the nearest SNOTEL station.";
+}
+
+function render(){renderBoard();renderDetail();renderLook();
   $("eTop").setAttribute("aria-pressed",state.elev==="top");$("eBase").setAttribute("aria-pressed",state.elev==="base");
   $("oTrip").setAttribute("aria-pressed",state.order==="trip");$("oSnow").setAttribute("aria-pressed",state.order==="snow");}
 function select(id,scroll){state.sel=id;if(location.hash!=="#"+id)history.replaceState(null,"","#"+id);render();if(scroll)$("detail").scrollIntoView({behavior:"smooth",block:"start"})}
 
-$("board").addEventListener("click",e=>{const t=e.target.closest("[data-id]");if(t)select(t.dataset.id,true)});
+$("board").addEventListener("click",e=>{const t=e.target.closest("[data-id]");if(!t)return;if(t.dataset.j!=null){state.day=+t.dataset.j;select(t.dataset.id,false);$("hourly").scrollIntoView({behavior:"smooth",block:"start"})}else select(t.dataset.id,true)});
+$("lookt").addEventListener("click",e=>{const t=e.target.closest("[data-id]");if(t)select(t.dataset.id,true)});
+$("detail").addEventListener("click",e=>{const t=e.target.closest("[data-j]");if(t){state.day=+t.dataset.j;render()}});
 $("eTop").onclick=()=>{state.elev="top";render()};$("eBase").onclick=()=>{state.elev="base";render()};
 $("oTrip").onclick=()=>{state.order="trip";render()};$("oSnow").onclick=()=>{state.order="snow";render()};
 window.addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(RESORTS.some(r=>r.id===id)){state.sel=id;render()}});
@@ -229,7 +334,7 @@ window.addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(RES
 load().then(()=>{
   const h=location.hash.slice(1);state.sel=RESORTS.some(r=>r.id===h)?h:RESORTS[0].id;
   const t=new Date(state.stamp);$("sub").textContent="10-day snowfall in inches, blended from four weather models · updated "+t.toLocaleString(undefined,{weekday:"short",hour:"numeric",minute:"2-digit"})+". Tap a resort for details.";
-  render();
+  render();loadLook();
 }).catch(err=>{$("sub").textContent="Couldn't load the forecast.";$("board").innerHTML=`<tbody><tr><td><div class="err">${esc(err.message)}. Check your connection and reload.</div></td></tr></tbody>`});
 }
 </script>
