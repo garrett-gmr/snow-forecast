@@ -14,7 +14,7 @@
    COLOUR snow white / night navy ground, glacier blue ink, a snow scale running pale ice to deep violet
    TYPE Barlow Condensed for signs and figures, Barlow for text
    LAYOUT title + controls strip, board full width, selected resort detail below; phone scrolls the board sideways */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07172b);--ink:light-dark(#0b2a4a,#e6f0ff);--mute:light-dark(#5a6f86,#8fa6c2);--line:light-dark(#dbe5f0,#1b3152);--panel:light-dark(#f3f7fc,#0c2240);--acc:light-dark(#1f4fd6,#7aa2ff)}
+:root{color-scheme:light dark;--thaw:light-dark(#2a1d14,#f2c79b);--bg:light-dark(#ffffff,#07172b);--ink:light-dark(#0b2a4a,#e6f0ff);--mute:light-dark(#5a6f86,#8fa6c2);--line:light-dark(#dbe5f0,#1b3152);--panel:light-dark(#f3f7fc,#0c2240);--acc:light-dark(#1f4fd6,#7aa2ff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -63,6 +63,7 @@ svg text{font:13px Barlow,sans-serif;fill:var(--mute);paint-order:stroke;stroke:
 .days td:first-child,.days th:first-child{text-align:left}
 .days{border-spacing:0}
 .flag{color:#c2410c;font-weight:600}
+.fz{font-weight:700;box-shadow:inset 0 -3px 0 var(--thaw)}
 .note{font-size:13px;color:var(--mute);max-width:70ch}
 .err{background:#fde8e8;color:#7f1d1d;padding:12px 16px;border-radius:8px;margin-top:12px}
 .load{color:var(--mute);padding:40px 0}
@@ -123,6 +124,7 @@ td.dep{text-align:right;padding-left:10px;font:600 18px "Barlow Condensed",sans-
   <p>Each cell is the median of the ECMWF, GFS, ICON (out to about day 7) and Canadian GEM models from <a href="https://open-meteo.com">Open-Meteo</a>, at the resort's summit or base elevation. Faded cells mean fewer than three models reach that day, or the models disagree widely. Orange is a day over 6"; sparkling is over 10".</p>
   <p>Open-Meteo converts precipitation to snow at a fixed, wet 7:1 ratio. This board re-scales it with a temperature-based ratio (about 10:1 near freezing, up to 20:1 in cold air), which is closer to how OpenSnow and other ski forecasters count it. Treat totals as a guide: models are coarser than the terrain, so a single grid cell can over- or under-do a mountain. A warning flag means the base high is above 34°F on a wet day, so expect rain or heavy snow down low.</p>
   <p>Last 7 days shows the new snow each resort published in its daily snow report. Where a resort skipped a day, an underlined italic number fills in from the nearest SNOTEL snow station instead, and the station is named under the resort. Depth is the resort's reported base depth, or the station's if the resort has none. Canadian resorts have no SNOTEL stations, so their gaps stay blank.</p>
+  <p>A dark bar along the bottom of a forecast day means the freezing level rises above the resort's base that day (a thicker bar: above the summit too), so expect rain, crust or wet snow down low. It is the day's highest freezing level, from the GFS and ICON models, which are the only ones that publish it.</p>
   <p>Hourly view: tap any forecast day. Wind chill uses the US National Weather Service formula with the sustained wind; the snow ratio is the temperature-based ratio described above, shown only for hours with snow. Model winds are smoothed over the terrain, so exposed ridges often blow harder.</p>
   <p>Weather data by <a href="https://open-meteo.com">Open-Meteo.com</a> (CC BY 4.0). Snow reports: <a href="https://www.snowsure.com">Data by SnowSure.com</a>. Refreshes each time you open it; forecasts cache for 30 minutes and reports for an hour.</p>
 </div></footer>
@@ -153,7 +155,7 @@ const MODELS=[
  {k:"icon_seamless",n:"ICON (German)",c:"#16a37a"},
  {k:"gem_seamless",n:"GEM (Canadian)",c:"#b23bc4"}
 ];
-const DAYS=10,CACHE="snowfc-v3",TTL=30*60*1000;
+const DAYS=10,CACHE="snowfc-v4",TTL=30*60*1000;
 const state={elev:"top",order:"trip",sel:null,day:0,data:null,stamp:null,look:null};
 const HOURLY={};
 const $=id=>document.getElementById(id);
@@ -174,12 +176,21 @@ async function load(){
     daily:"snowfall_sum,precipitation_sum,temperature_2m_max,temperature_2m_min,wind_gusts_10m_max",models:MODELS.map(m=>m.k).join(","),forecast_days:DAYS,timezone:"auto",
     precipitation_unit:"inch",temperature_unit:"fahrenheit",wind_speed_unit:"mph"});
     return fetch("https://api.open-meteo.com/v1/forecast?"+p).then(r=>{if(!r.ok)throw new Error("Open-Meteo answered "+r.status);return r.json()})};
-  const [top,base]=await Promise.all([q("top"),q("base")]);
-  state.data={top,base};state.stamp=Date.now();
+  const flp=new URLSearchParams({latitude:RESORTS.map(r=>r.lat).join(","),longitude:RESORTS.map(r=>r.lon).join(","),hourly:"freezing_level_height",models:"gfs_seamless,icon_seamless",forecast_days:DAYS,timezone:"auto"});
+  const fl=fetch("https://api.open-meteo.com/v1/forecast?"+flp).then(r=>r.ok?r.json():null).catch(()=>null);
+  const [top,base,flj]=await Promise.all([q("top"),q("base"),fl]);
+  state.data={top,base,fl:flj};state.stamp=Date.now();
   try{localStorage.setItem(CACHE,JSON.stringify({stamp:state.stamp,data:state.data}))}catch(e){}
 }
 
 // Per resort + elevation: blended daily values, model spread, and confidence
+// Daily max freezing level (m), median of GFS and ICON (the only models that publish it)
+function flMax(i,date){
+  const h=state.data.fl?.[i]?.hourly;if(!h)return null;
+  const maxes=["gfs_seamless","icon_seamless"].map(k=>{let mx=null;h.time.forEach((t,n)=>{const v=h["freezing_level_height_"+k]?.[n];if(v!=null&&t.startsWith(date))mx=mx==null?v:Math.max(mx,v)});return mx}).filter(v=>v!=null);
+  return maxes.length?median(maxes):null;
+}
+const thawBar=(r,fl)=>fl==null||fl<=r.base?"":`linear-gradient(to top,var(--thaw) ${fl>r.top?9:5}px,transparent ${fl>r.top?9:5}px),`;
 function series(i,elev){
   const d=state.data[elev][i].daily,out=[];
   for(let j=0;j<DAYS;j++){
@@ -188,7 +199,7 @@ function series(i,elev){
     const mean=vals.length?median(vals):null;
     const lo=vals.length?Math.min(...vals):null,hi=vals.length?Math.max(...vals):null;
     out.push({date:d.time[j],snow:mean,lo,hi,n:vals.length,weak:vals.length<3||(mean>=1&&hi-lo>mean*1.6),
-      precip:pick("precipitation_sum"),tmax:pick("temperature_2m_max"),tmin:pick("temperature_2m_min"),gust:pick("wind_gusts_10m_max")});
+      fl:flMax(i,d.time[j]),precip:pick("precipitation_sum"),tmax:pick("temperature_2m_max"),tmin:pick("temperature_2m_min"),gust:pick("wind_gusts_10m_max")});
   }
   return out;
 }
@@ -204,10 +215,10 @@ function renderBoard(){
   const tierRows=t=>{let list=rows.filter(o=>o.r.t===t);if(state.order==="snow")list=[...list].sort((a,b)=>b.tot-a.tot);
     return list.map(({r,i,s,tot})=>{const el=state.elev==="top"?r.top:r.base;
       return `<tr data-id="${r.id}" class="${state.sel===r.id?"sel":""}"><td class="name"><button class="rbtn" data-id="${r.id}">${esc(r.n)}<small>${esc(r.s)} · ${ft(el).toLocaleString()} ft</small></button></td>`+
-      s.map((x,j)=>`<td class="c ${x.snow==null||x.snow<0.5?"zero":""} ${x.weak?"lo":""} ${x.snow>10?"pow":""}" data-id="${r.id}" data-j="${j}" style="background:${cellBg(x.snow||0)};color:${x.snow>=0.5?cellInk(x.snow):""}" title="${x.n} models, range ${fmt(x.lo)}–${fmt(x.hi)} in">${x.snow!=null&&x.snow<0.5?"·":fmt(x.snow)}</td>`).join("")+
+      s.map((x,j)=>`<td class="c ${x.snow==null||x.snow<0.5?"zero":""} ${x.weak?"lo":""} ${x.snow>10?"pow":""}" data-id="${r.id}" data-j="${j}" style="background:${thawBar(r,x.fl)}${cellBg(x.snow||0)};color:${x.snow>=0.5?cellInk(x.snow):""}" title="${x.n} models, range ${fmt(x.lo)}–${fmt(x.hi)} in${x.fl!=null?", freezing level "+ft(x.fl).toLocaleString()+" ft":""}">${x.snow!=null&&x.snow<0.5?"·":fmt(x.snow)}</td>`).join("")+
       `<td class="tot">${fmt(tot)}"<small>in</small></td></tr>`}).join("")};
   $("board").innerHTML=`<thead>${head}</thead><tbody><tr><td class="tier" colspan="12">Trips this season</td></tr>${tierRows(1)}<tr><td class="tier" colspan="12">Nate &amp; SLC</td></tr>${tierRows(3)}<tr><td class="tier" colspan="12">Also on the Mountain Collective</td></tr>${tierRows(2)}</tbody>`;
-  $("legend").innerHTML="Inches per day: "+SCALE.slice(1).map(([t,c],k,a)=>`<span><i style="background:${c}"></i>${k===a.length-1?"Over "+t+" ✦":k===a.length-2?"Over "+t:t+"–"+a[k+1][0]}</span>`).join("");
+  $("legend").innerHTML="Inches per day: "+SCALE.slice(1).map(([t,c],k,a)=>`<span><i style="background:${c}"></i>${k===a.length-1?"Over "+t+" ✦":k===a.length-2?"Over "+t:t+"–"+a[k+1][0]}</span>`).join("")+`<span><i style="background:linear-gradient(to top,var(--thaw) 4px,var(--line) 4px)"></i>Freezing level above base</span><span><i style="background:linear-gradient(to top,var(--thaw) 8px,var(--line) 8px)"></i>above summit</span>`;
 }
 
 function renderDetail(){
@@ -221,9 +232,9 @@ function renderDetail(){
    <div class="big">${fmt(total(s))}"<small>model blend, models range ${fmt(Math.min(...tots))}–${fmt(Math.max(...tots))}"</small></div></div>
    <div class="grid2"><div><div class="fig"><svg id="chart" role="img" aria-label="Accumulated snowfall by model over 10 days"></svg></div>
    <div class="mkeys">${mt.map(m=>`<span><i style="background:${m.c}"></i>${esc(m.n)} ${fmt(m.tot)}"${m.reach<DAYS?` <small>(${m.reach} days)</small>`:""}</span>`).join("")}<span><i style="background:var(--ink);height:5px"></i>Blend (median)</span></div></div>
-   <div class="scroll"><table class="days"><thead><tr><th>Day</th><th>Snow</th><th>Range</th><th>Hi/Lo</th><th>Base hi</th><th>Gust</th></tr></thead><tbody>
+   <div class="scroll"><table class="days"><thead><tr><th>Day</th><th>Snow</th><th>Range</th><th>Hi/Lo</th><th>Base hi</th><th>Freeze lvl</th><th>Gust</th></tr></thead><tbody>
    ${s.map((x,j)=>{const l=dayLabel(x.date,j),b=sb[j],warm=b.tmax!=null&&b.tmax>34&&(b.precip||0)>=0.05;
-     return `<tr class="${j===state.day?"pick":""}"><td><button class="dbtn" data-j="${j}">${esc(l.wk)} ${esc(l.md)}</button></td><td><b class="${x.snow>10?"ten":x.snow>6?"six":""}">${fmt(x.snow)}"${x.snow>10?" ✦":""}</b></td><td>${fmt(x.lo)}–${fmt(x.hi)}</td><td>${x.tmax==null?"–":Math.round(x.tmax)}°/${x.tmin==null?"–":Math.round(x.tmin)}°</td><td class="${warm?"flag":""}">${b.tmax==null?"–":Math.round(b.tmax)+"°"}${warm?" ⚠":""}</td><td>${x.gust==null?"–":Math.round(x.gust)}</td></tr>`}).join("")}
+     return `<tr class="${j===state.day?"pick":""}"><td><button class="dbtn" data-j="${j}">${esc(l.wk)} ${esc(l.md)}</button></td><td><b class="${x.snow>10?"ten":x.snow>6?"six":""}">${fmt(x.snow)}"${x.snow>10?" ✦":""}</b></td><td>${fmt(x.lo)}–${fmt(x.hi)}</td><td>${x.tmax==null?"–":Math.round(x.tmax)}°/${x.tmin==null?"–":Math.round(x.tmin)}°</td><td class="${warm?"flag":""}">${b.tmax==null?"–":Math.round(b.tmax)+"°"}${warm?" ⚠":""}</td><td class="${x.fl!=null&&x.fl>r.base?"fz":""}">${x.fl==null?"–":ft(x.fl).toLocaleString()+"'"}</td><td>${x.gust==null?"–":Math.round(x.gust)}</td></tr>`}).join("")}
    </tbody></table></div></div>
    <div class="hr" id="hourly"></div>`;
   drawChart(s,mt);renderHourly();
@@ -250,7 +261,7 @@ function drawChart(s,mt){
 const chill=(t,v)=>t<=50&&v>=3?35.74+0.6215*t-35.75*v**0.16+0.4275*t*v**0.16:t;
 async function getHourly(r,elev,date){
   const key=r.id+"|"+elev+"|"+date;if(HOURLY[key])return HOURLY[key];
-  const p=new URLSearchParams({latitude:r.lat,longitude:r.lon,elevation:r[elev],hourly:"temperature_2m,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m,snowfall",
+  const p=new URLSearchParams({latitude:r.lat,longitude:r.lon,elevation:r[elev],hourly:"temperature_2m,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m,snowfall,freezing_level_height",
     models:MODELS.map(m=>m.k).join(","),start_date:date,end_date:date,timezone:"auto",precipitation_unit:"inch",temperature_unit:"fahrenheit",wind_speed_unit:"mph"});
   const res=await fetch("https://api.open-meteo.com/v1/forecast?"+p);if(!res.ok)throw new Error("Open-Meteo answered "+res.status);
   const h=(await res.json()).hourly,rows=[];
@@ -259,7 +270,7 @@ async function getHourly(r,elev,date){
   h.time.forEach((t,k)=>{
     const snows=MODELS.map(m=>{const sf=h["snowfall_"+m.k]?.[k],tt=h["temperature_2m_"+m.k]?.[k];return sf==null?null:tt==null?sf:sf/7*slr(tt)}).filter(x=>x!=null);
     const temp=med("temperature_2m",k),wind=med("wind_speed_10m",k);
-    rows.push({t,temp,wind,gust:med("wind_gusts_10m",k),cloud:med("cloud_cover",k),dir:circ(k),snow:snows.length?median(snows):null,chill:temp!=null&&wind!=null?chill(temp,wind):null});
+    rows.push({t,temp,wind,fl:med("freezing_level_height",k),gust:med("wind_gusts_10m",k),cloud:med("cloud_cover",k),dir:circ(k),snow:snows.length?median(snows):null,chill:temp!=null&&wind!=null?chill(temp,wind):null});
   });
   return HOURLY[key]=rows;
 }
@@ -276,9 +287,9 @@ function renderHourly(){
       return `<tr class="${sn?"snow":""}"><td>${lab}</td><td>${x.temp==null?"–":Math.round(x.temp)+"°"}</td><td>${x.chill==null?"–":Math.round(x.chill)+"°"}</td>
       <td><span class="cb"><i style="width:${Math.round(x.cloud||0)}%"></i></span>${x.cloud==null?"–":Math.round(x.cloud)+"%"}</td>
       <td>${x.dir==null?"":`<span class="arr" style="transform:rotate(${Math.round(x.dir)}deg)" title="from ${Math.round(x.dir)}°">↓</span>`}${x.wind==null?"–":Math.round(x.wind)}</td><td>${x.gust==null?"–":Math.round(x.gust)}</td>
-      <td>${sn?x.snow.toFixed(1)+'"':"·"}</td><td>${sn&&x.temp!=null?Math.round(slr(x.temp))+":1":""}</td></tr>`}).join("");
+      <td class="${x.fl!=null&&x.fl>r['base']?"fz":""}">${x.fl==null?"–":ft(x.fl).toLocaleString()+"'"}</td><td>${sn?x.snow.toFixed(1)+'"':"·"}</td><td>${sn&&x.temp!=null?Math.round(slr(x.temp))+":1":""}</td></tr>`}).join("");
     box.querySelector(".load").outerHTML=`<p class="sub" style="margin:0 0 8px">${state.elev==="top"?"Summit":"Base"} · ${fmt(tot)}" of snow over the day, adding up the hours · wind and gusts in mph</p>
-      <div class="scroll"><table class="hours"><thead><tr><th>Time</th><th>Temp</th><th>Wind chill</th><th>Clouds</th><th>Wind</th><th>Gusts</th><th>Snow</th><th>Ratio</th></tr></thead><tbody>${body}</tbody></table></div>`;
+      <div class="scroll"><table class="hours"><thead><tr><th>Time</th><th>Temp</th><th>Wind chill</th><th>Clouds</th><th>Wind</th><th>Gusts</th><th>Freeze lvl</th><th>Snow</th><th>Ratio</th></tr></thead><tbody>${body}</tbody></table></div>`;
   }).catch(err=>{if(box.dataset.want===want)box.querySelector(".load").outerHTML=`<div class="err">${esc(err.message)}. Try again in a moment.</div>`});
 }
 
