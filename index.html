@@ -266,7 +266,7 @@ async function getHourly(r,elev,date){
   const res=await fetch("https://api.open-meteo.com/v1/forecast?"+p);if(!res.ok)throw new Error("Open-Meteo answered "+res.status);
   const js=await res.json(),h=js.hourly,rows=[];
   // Imperial units make Open-Meteo report freezing level in feet; keep it in metres like everything else here
-  const flk=js.hourly_units?.freezing_level_height==="ft"?0.3048:1;
+  const flk=Object.entries(js.hourly_units||{}).some(([k,u])=>k.startsWith("freezing_level_height")&&u==="ft")?0.3048:1;
   const med=(v,k)=>{const a=MODELS.map(m=>h[v+"_"+m.k]?.[k]).filter(x=>x!=null);return a.length?median(a):null};
   const circ=k=>{let x=0,y=0,n=0;for(const m of MODELS){const d=h["wind_direction_10m_"+m.k]?.[k];if(d!=null){x+=Math.cos(d*Math.PI/180);y+=Math.sin(d*Math.PI/180);n++}}return n?(Math.atan2(y,x)*180/Math.PI+360)%360:null};
   h.time.forEach((t,k)=>{
