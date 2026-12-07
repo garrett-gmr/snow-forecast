@@ -106,7 +106,7 @@ td.dep{text-align:right;padding-left:10px;font:600 18px "Barlow Condensed",sans-
 <header class="band"><div class="wrap top">
   <div><h1>Snow forecast</h1><p class="sub" id="sub">Loading the latest model runs…</p></div>
   <div class="ctl">
-    <div class="seg" role="group" aria-label="Elevation"><button id="eTop" aria-pressed="true">Summit</button><button id="eBase" aria-pressed="false">Base</button></div>
+    <div class="seg" role="group" aria-label="Elevation"><button id="eTop" aria-pressed="false">Summit</button><button id="eMid" aria-pressed="true">Mid</button><button id="eBase" aria-pressed="false">Base</button></div>
     <div class="seg" role="group" aria-label="Order"><button id="oTrip" aria-pressed="true">My order</button><button id="oSnow" aria-pressed="false">Most snow</button></div>
   </div>
 </div></header>
@@ -121,7 +121,7 @@ td.dep{text-align:right;padding-left:10px;font:600 18px "Barlow Condensed",sans-
 </div></section>
 <section class="band detail" id="detail" hidden><div class="wrap" id="dwrap"></div></section>
 <footer class="band"><div class="wrap note">
-  <p>Each cell is the median of the ECMWF, GFS, ICON (out to about day 7) and Canadian GEM models from <a href="https://open-meteo.com">Open-Meteo</a>, at the resort's summit or base elevation. Faded cells mean fewer than three models reach that day, or the models disagree widely. Orange is a day over 6"; sparkling is over 10".</p>
+  <p>Each cell is the median of the ECMWF, GFS, ICON (out to about day 7) and Canadian GEM models from <a href="https://open-meteo.com">Open-Meteo</a>, at the resort's summit, mid-mountain (halfway between base and summit) or base elevation. Faded cells mean fewer than three models reach that day, or the models disagree widely. Orange is a day over 6"; sparkling is over 10".</p>
   <p>Open-Meteo converts precipitation to snow at a fixed, wet 7:1 ratio. This board re-scales it with a temperature-based ratio (about 10:1 near freezing, up to 20:1 in cold air), which is closer to how OpenSnow and other ski forecasters count it. Treat totals as a guide: models are coarser than the terrain, so a single grid cell can over- or under-do a mountain. A warning flag means the base high is above 34°F on a wet day, so expect rain or heavy snow down low.</p>
   <p>Last 7 days shows the new snow each resort published in its daily snow report. Where a resort skipped a day, an underlined italic number fills in from the nearest SNOTEL snow station instead, and the station is named under the resort. Depth is the resort's reported base depth, or the station's if the resort has none. Canadian resorts have no SNOTEL stations, so their gaps stay blank.</p>
   <p>A dark bar along the bottom of a forecast day means the freezing level rises above the resort's base that day (a thicker bar: above the summit too), so expect rain, crust or wet snow down low. It is the day's highest freezing level, from the GFS and ICON models, which are the only ones that publish it.</p>
@@ -155,8 +155,11 @@ const MODELS=[
  {k:"icon_seamless",n:"ICON (German)",c:"#16a37a"},
  {k:"gem_seamless",n:"GEM (Canadian)",c:"#b23bc4"}
 ];
-const DAYS=10,CACHE="snowfc-v4",TTL=30*60*1000;
-const state={elev:"top",order:"trip",sel:null,day:0,data:null,stamp:null,look:null};
+RESORTS.forEach(r=>r.mid=Math.round((r.top+r.base)/2));
+const ELN={top:"Summit",mid:"Mid-mountain",base:"Base"};
+const DAYS=10,CACHE="snowfc-v5",TTL=30*60*1000;
+let elev0="mid";try{elev0=localStorage.getItem("snowfc-elev")||"mid"}catch(e){}
+const state={elev:ELN[elev0]?elev0:"mid",order:"trip",sel:null,day:0,data:null,stamp:null,look:null};
 const HOURLY={};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -178,8 +181,8 @@ async function load(){
     return fetch("https://api.open-meteo.com/v1/forecast?"+p).then(r=>{if(!r.ok)throw new Error("Open-Meteo answered "+r.status);return r.json()})};
   const flp=new URLSearchParams({latitude:RESORTS.map(r=>r.lat).join(","),longitude:RESORTS.map(r=>r.lon).join(","),hourly:"freezing_level_height",models:"gfs_seamless,icon_seamless",forecast_days:DAYS,timezone:"auto"});
   const fl=fetch("https://api.open-meteo.com/v1/forecast?"+flp).then(r=>r.ok?r.json():null).catch(()=>null);
-  const [top,base,flj]=await Promise.all([q("top"),q("base"),fl]);
-  state.data={top,base,fl:flj};state.stamp=Date.now();
+  const [top,mid,base,flj]=await Promise.all([q("top"),q("mid"),q("base"),fl]);
+  state.data={top,mid,base,fl:flj};state.stamp=Date.now();
   try{localStorage.setItem(CACHE,JSON.stringify({stamp:state.stamp,data:state.data}))}catch(e){}
 }
 
@@ -213,7 +216,7 @@ function renderBoard(){
   const rows=RESORTS.map((r,i)=>({r,i,s:series(i,state.elev)})).map(o=>({...o,tot:total(o.s)}));
   const head="<tr><th></th>"+times.map((t,j)=>{const l=dayLabel(t,j);return `<th class="${l.we?"wk":""}">${esc(l.wk)}<br>${esc(l.md)}</th>`}).join("")+`<th style="text-align:right">10 days</th></tr>`;
   const tierRows=t=>{let list=rows.filter(o=>o.r.t===t);if(state.order==="snow")list=[...list].sort((a,b)=>b.tot-a.tot);
-    return list.map(({r,i,s,tot})=>{const el=state.elev==="top"?r.top:r.base;
+    return list.map(({r,i,s,tot})=>{const el=r[state.elev];
       return `<tr data-id="${r.id}" class="${state.sel===r.id?"sel":""}"><td class="name"><button class="rbtn" data-id="${r.id}">${esc(r.n)}<small>${esc(r.s)} · ${ft(el).toLocaleString()} ft</small></button></td>`+
       s.map((x,j)=>`<td class="c ${x.snow==null||x.snow<0.5?"zero":""} ${x.weak?"lo":""} ${x.snow>10?"pow":""}" data-id="${r.id}" data-j="${j}" style="background:${thawBar(r,x.fl)}${cellBg(x.snow||0)};color:${x.snow>=0.5?cellInk(x.snow):""}" title="${x.n} models, range ${fmt(x.lo)}–${fmt(x.hi)} in${x.fl!=null?", freezing level "+ft(x.fl).toLocaleString()+" ft":""}">${x.snow!=null&&x.snow<0.5?"·":fmt(x.snow)}</td>`).join("")+
       `<td class="tot">${fmt(tot)}"<small>in</small></td></tr>`}).join("")};
@@ -226,9 +229,9 @@ function renderDetail(){
   if(i<0){$("detail").hidden=true;return}
   const r=RESORTS[i],s=series(i,state.elev),sb=series(i,"base"),mt=modelTotals(i,state.elev);
   const full=mt.filter(m=>m.reach>=DAYS-1),tots=(full.length?full:mt).map(m=>m.tot);
-  const el=state.elev==="top"?r.top:r.base;
+  const el=r[state.elev];
   $("detail").hidden=false;
-  $("dwrap").innerHTML=`<div class="dhead"><div><h2>${esc(r.n)}</h2><p class="sub">${state.elev==="top"?"Summit":"Base"} · ${ft(el).toLocaleString()} ft · 10-day outlook</p></div>
+  $("dwrap").innerHTML=`<div class="dhead"><div><h2>${esc(r.n)}</h2><p class="sub">${ELN[state.elev]} · ${ft(el).toLocaleString()} ft · 10-day outlook</p></div>
    <div class="big">${fmt(total(s))}"<small>model blend, models range ${fmt(Math.min(...tots))}–${fmt(Math.max(...tots))}"</small></div></div>
    <div class="grid2"><div><div class="fig"><svg id="chart" role="img" aria-label="Accumulated snowfall by model over 10 days"></svg></div>
    <div class="mkeys">${mt.map(m=>`<span><i style="background:${m.c}"></i>${esc(m.n)} ${fmt(m.tot)}"${m.reach<DAYS?` <small>(${m.reach} days)</small>`:""}</span>`).join("")}<span><i style="background:var(--ink);height:5px"></i>Blend (median)</span></div></div>
@@ -290,7 +293,7 @@ function renderHourly(){
       <td><span class="cb"><i style="width:${Math.round(x.cloud||0)}%"></i></span>${x.cloud==null?"–":Math.round(x.cloud)+"%"}</td>
       <td>${x.dir==null?"":`<span class="arr" style="transform:rotate(${Math.round(x.dir)}deg)" title="from ${Math.round(x.dir)}°">↓</span>`}${x.wind==null?"–":Math.round(x.wind)}</td><td>${x.gust==null?"–":Math.round(x.gust)}</td>
       <td class="${x.fl!=null&&x.fl>r['base']?"fz":""}">${x.fl==null?"–":ft(x.fl).toLocaleString()+"'"}</td><td>${sn?x.snow.toFixed(1)+'"':"·"}</td><td>${sn&&x.temp!=null?Math.round(slr(x.temp))+":1":""}</td></tr>`}).join("");
-    box.querySelector(".load").outerHTML=`<p class="sub" style="margin:0 0 8px">${state.elev==="top"?"Summit":"Base"} · ${fmt(tot)}" of snow over the day, adding up the hours · wind and gusts in mph</p>
+    box.querySelector(".load").outerHTML=`<p class="sub" style="margin:0 0 8px">${ELN[state.elev]} · ${ft(r[state.elev]).toLocaleString()} ft · ${fmt(tot)}" of snow over the day, adding up the hours · wind and gusts in mph</p>
       <div class="scroll"><table class="hours"><thead><tr><th>Time</th><th>Temp</th><th>Wind chill</th><th>Clouds</th><th>Wind</th><th>Gusts</th><th>Freeze lvl</th><th>Snow</th><th>Ratio</th></tr></thead><tbody>${body}</tbody></table></div>`;
   }).catch(err=>{if(box.dataset.want===want)box.querySelector(".load").outerHTML=`<div class="err">${esc(err.message)}. Try again in a moment.</div>`});
 }
@@ -333,14 +336,15 @@ function renderLook(){
 }
 
 function render(){renderBoard();renderDetail();renderLook();
-  $("eTop").setAttribute("aria-pressed",state.elev==="top");$("eBase").setAttribute("aria-pressed",state.elev==="base");
+  for(const [id,e] of [["eTop","top"],["eMid","mid"],["eBase","base"]])$(id).setAttribute("aria-pressed",state.elev===e);
   $("oTrip").setAttribute("aria-pressed",state.order==="trip");$("oSnow").setAttribute("aria-pressed",state.order==="snow");}
 function select(id,scroll){state.sel=id;if(location.hash!=="#"+id)history.replaceState(null,"","#"+id);render();if(scroll)$("detail").scrollIntoView({behavior:"smooth",block:"start"})}
 
 $("board").addEventListener("click",e=>{const t=e.target.closest("[data-id]");if(!t)return;if(t.dataset.j!=null){state.day=+t.dataset.j;select(t.dataset.id,false);$("hourly").scrollIntoView({behavior:"smooth",block:"start"})}else select(t.dataset.id,true)});
 $("lookt").addEventListener("click",e=>{const t=e.target.closest("[data-id]");if(t)select(t.dataset.id,true)});
 $("detail").addEventListener("click",e=>{const t=e.target.closest("[data-j]");if(t){state.day=+t.dataset.j;render()}});
-$("eTop").onclick=()=>{state.elev="top";render()};$("eBase").onclick=()=>{state.elev="base";render()};
+const setElev=e=>{state.elev=e;try{localStorage.setItem("snowfc-elev",e)}catch(x){}render()};
+$("eTop").onclick=()=>setElev("top");$("eMid").onclick=()=>setElev("mid");$("eBase").onclick=()=>setElev("base");
 $("oTrip").onclick=()=>{state.order="trip";render()};$("oSnow").onclick=()=>{state.order="snow";render()};
 window.addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(RESORTS.some(r=>r.id===id)){state.sel=id;render()}});
 
